@@ -256,8 +256,8 @@ const convert_ISO_3166_2_to_1 = {
 // var sortedCountries = Object.fromEntries(countryArray);
 
 
-// STATIC STATES LIST - backup used for USA & Canada when the CountriesNow API
-// is down (see fetchStates() below).
+// STATIC STATES LIST - used for USA & Canada (values Zoho accepts).
+// Only the USA and CAN entries are used; see fetchStates() below.
 // ---------------------------------------------------------------------------
 
 var States = {
@@ -371,24 +371,27 @@ var original_zf_MandArray = [
 ];
 
 // ---------------------------------------------------------------------------
-// Countries & states from the CountriesNow API (free, no API key)
-// https://countriesnow.space
+// Countries & states
+//
+// Countries: always the static <option> lists in index.html. Those values are
+// the ones the Zoho form accepts, so countries are NOT loaded from an API.
+//
+// States:
+//   - USA & Canada: the static `States` list above (same values Zoho has
+//     always received, e.g. "TX", "CA-ON"). No API call.
+//   - Other countries: loaded from the CountriesNow API (free, no API key,
+//     https://countriesnow.space) and sent as the state name. Zoho's Region
+//     field is free text, so any name is accepted. If the API is down, the
+//     form shows the free-text input as before.
 // ---------------------------------------------------------------------------
 const COUNTRIES_NOW_API = "https://countriesnow.space/api/v0.1";
+const API_TIMEOUT_MS = 8000; // give up on a slow API and use free text
 
-let countriesPromise = null;      // countries are loaded only once
-const statesCache = {};           // ISO-3 code -> Promise of states
-const countryIso2ByIso3 = {};     // "USA" -> "US" (the states endpoint wants ISO-2)
-
-// Seed the ISO-3 -> ISO-2 map from the built-in table, so states can still be
-// looked up even if the countries request fails.
+const statesCache = {};       // ISO-3 code -> Promise of states
+const countryIso2ByIso3 = {}; // "PAK" -> "PK" (the states endpoint wants ISO-2)
 Object.keys(convert_ISO_3166_2_to_1).forEach((iso2) => {
   countryIso2ByIso3[convert_ISO_3166_2_to_1[iso2]] = iso2;
 });
-
-// Give up on a slow API after this long and use the backup lists instead.
-const API_TIMEOUT_MS = 8000;
-let apiDown = false; // set when the countries request fails
 
 function getJson(url) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -404,83 +407,22 @@ function getJson(url) {
     });
 }
 
-// Returns a Promise of [{ name, iso2, iso3 }] sorted by name.
-function fetchCountries() {
-  if (!countriesPromise) {
-    countriesPromise = getJson(`${COUNTRIES_NOW_API}/countries/iso`)
-      .then((json) => {
-        if (!json || json.error || !Array.isArray(json.data)) {
-          throw new Error((json && json.msg) || "Invalid countries response");
-        }
-        const countries = json.data
-          .filter((c) => c.name && c.Iso2 && c.Iso3)
-          .map((c) => ({
-            name: c.name,
-            iso2: c.Iso2.toUpperCase(),
-            iso3: c.Iso3.toUpperCase(),
-          }))
-          .sort((a, b) => a.name.localeCompare(b.name));
-
-        countries.forEach((c) => (countryIso2ByIso3[c.iso3] = c.iso2));
-        return countries;
-      })
-      .catch((err) => {
-        countriesPromise = null; // allow a retry later
-        apiDown = true;          // don't make users wait on the states API too
-        throw err;
-      });
-  }
-  return countriesPromise;
-}
-
-// Value submitted for a state. USA & Canada keep the same values the form
-// sent before ("TX", "CA-ON") so Zoho keeps working; other countries send the
-// state name.
-function stateOptionValue(iso3, name, code) {
-  if (iso3 === "USA") return code || name;
-  if (iso3 === "CAN") return code ? "CA-" + code : name;
-  return name;
-}
-
-// The API only returns the 50 US states. These entries were in the old static
-// list and are added back so customers in DC, the territories and military
-// addresses can still pick a state (values match what Zoho received before).
-const EXTRA_STATES = {
-  USA: [
-    { name: "American Samoa", value: "AS" },
-    { name: "Armed Forces Africa", value: "AE" },
-    { name: "Armed Forces Americas", value: "AA" },
-    { name: "Armed Forces Canada", value: "AE" },
-    { name: "Armed Forces Europe", value: "AE" },
-    { name: "Armed Forces Middle East", value: "AE" },
-    { name: "Armed Forces Pacific", value: "AP" },
-    { name: "District of Columbia", value: "DC" },
-    { name: "Federated States of Micronesia", value: "FM" },
-    { name: "Guam", value: "GU" },
-    { name: "Marshall Islands", value: "MH" },
-    { name: "Northern Mariana Islands", value: "MP" },
-    { name: "Palau", value: "PW" },
-    { name: "Puerto Rico", value: "PR" },
-    { name: "Virgin Islands", value: "VI" },
-  ],
-};
-
-// Backup states from the static `States` list above, used when the API is
-// down. Only for countries where the state is required (USA & Canada).
+// States from the static `States` list (USA & Canada only).
 function staticStates(iso3) {
   if (!countriesWithState.includes(iso3) || !States[iso3]) return [];
   return Object.keys(States[iso3]).map((name) => ({ name: name, value: States[iso3][name] }));
 }
 
 // Returns a Promise of [{ name, value }] for an ISO-3 country code.
-// When the request fails, USA & Canada use the static backup list; other
-// countries resolve to [] so the form falls back to the free-text state input.
+// Resolves to [] when a country has no states or the API fails, so the form
+// falls back to the free-text state input.
 function fetchStates(iso3) {
   if (!iso3) return Promise.resolve([]);
+  if (countriesWithState.includes(iso3)) return Promise.resolve(staticStates(iso3));
   if (statesCache[iso3]) return statesCache[iso3];
 
   const iso2 = countryIso2ByIso3[iso3];
-  if (!iso2 || apiDown) return Promise.resolve(staticStates(iso3));
+  if (!iso2) return Promise.resolve([]);
 
   statesCache[iso3] = getJson(
     `${COUNTRIES_NOW_API}/countries/states/q?iso2=${encodeURIComponent(iso2)}`
@@ -490,51 +432,25 @@ function fetchStates(iso3) {
         json && !json.error && json.data && Array.isArray(json.data.states)
           ? json.data.states
           : [];
-      const list = states
+      return states
         .filter((s) => s.name)
-        .map((s) => ({ name: s.name, value: stateOptionValue(iso3, s.name, s.state_code) }));
-
-      // Nothing usable from the API - use the static backup (if any).
-      if (list.length === 0) return staticStates(iso3);
-
-      // Add the extra entries the API is missing. Skip names already present.
-      if (EXTRA_STATES[iso3]) {
-        const names = new Set(list.map((s) => s.name.toLowerCase()));
-        EXTRA_STATES[iso3].forEach((s) => {
-          if (!names.has(s.name.toLowerCase())) list.push(s);
-        });
-      }
-
-      return list.sort((a, b) => a.name.localeCompare(b.name));
+        .map((s) => ({ name: s.name, value: s.name }))
+        .sort((a, b) => a.name.localeCompare(b.name));
     })
     .catch((err) => {
-      console.error(`Could not load states for ${iso3}, using backup list:`, err);
+      console.error(`Could not load states for ${iso3}, using free text:`, err);
       delete statesCache[iso3]; // allow a retry next time
-      return staticStates(iso3);
+      return [];
     });
 
   return statesCache[iso3];
-}
-
-// Countries shown in the Shipping Address country dropdown (#countryF1).
-// The Billing dropdown (#countryF2) shows every country from the API.
-const SHIPPING_COUNTRIES = ["CAN", "MEX", "USA"];
-
-// allowedIso3 (optional): only add these countries to the dropdown.
-function fillCountrySelect(select, countries, allowedIso3) {
-  select.length = 1; // keep only the "Select Country" placeholder
-  select.options[0].text = "Select Country";
-  countries.forEach((c) => {
-    if (allowedIso3 && !allowedIso3.includes(c.iso3)) return;
-    select.options[select.options.length] = new Option(c.name, c.iso3);
-  });
 }
 
 // Selects a state in the dropdown by its name (ignores case and accents).
 // Returns true when a matching option was found. Used by the address autofill.
 function selectStateByName(stateDropdown, name) {
   const normalize = (s) =>
-    (s || "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+    (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   const target = normalize(name);
   if (!target) return false;
 
@@ -550,24 +466,7 @@ function selectStateByName(stateDropdown, name) {
 
 
 window.onload = function () {
-  const countrySelects = ["countryF1", "countryF2"]
-    .map((id) => document.getElementById(id))
-    .filter(Boolean);
-
-  countrySelects.forEach((s) => (s.options[0].text = "Loading countries..."));
-
-  fetchCountries()
-    .then((countries) => {
-      countrySelects.forEach((s) =>
-        fillCountrySelect(s, countries, s.id === "countryF1" ? SHIPPING_COUNTRIES : null)
-      );
-    })
-    .catch((err) => {
-      // Keep the static country options from index.html as the backup.
-      console.error("Could not load countries, using backup list:", err);
-      countrySelects.forEach((s) => (s.options[0].text = "Select Country"));
-    })
-    .finally(setupCountryAndStateFields);
+  setupCountryAndStateFields();
 };
 
 function setupCountryAndStateFields() {
