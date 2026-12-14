@@ -1309,14 +1309,14 @@
         if (selectedCountry === "USA" || selectedCountry === "CAN") {
           var provinceCode = option.ProvinceCode;
 
-          // For Canada, add "CA-" prefix if not already present
-          if (selectedCountry === "CAN" && provinceCode && !provinceCode.startsWith("CA-")) {
-            provinceCode = "CA-" + provinceCode;
+          // State values have no country prefix - strip "CA-" if the address API sends it
+          if (selectedCountry === "CAN" && provinceCode) {
+            provinceCode = provinceCode.replace(/^CA-/, "");
           }
 
           // For USA and Canada: use dropdown
           $(".state-dropdown").val(provinceCode).change();
-          $("#stateLabel").val(option.ProvinceCode);
+          $("#stateLabel").val(provinceCode);
         } else if (selectedCountry === "MEX") {
           // For Mexico: select the state in the dropdown by name,
           // otherwise fill the text input with the province name
@@ -1452,14 +1452,14 @@
         if (selectedCountry === "USA" || selectedCountry === "CAN") {
           var provinceCode = option.ProvinceCode;
 
-          // For Canada, added "CA-" prefix
-          if (selectedCountry === "CAN" && provinceCode && !provinceCode.startsWith("CA-")) {
-            provinceCode = "CA-" + provinceCode;
+          // State values have no country prefix - strip "CA-" if the address API sends it
+          if (selectedCountry === "CAN" && provinceCode) {
+            provinceCode = provinceCode.replace(/^CA-/, "");
           }
 
           // For USA and Canada: use dropdown
           $(".state-dropdown-v2").val(provinceCode).change();
-          $("#stateLabelV2").val(option.ProvinceCode);
+          $("#stateLabelV2").val(provinceCode);
         } else if (selectedCountry === "MEX") {
           // For Mexico: select the state in the dropdown by name,
           // otherwise fill the text input with the province name

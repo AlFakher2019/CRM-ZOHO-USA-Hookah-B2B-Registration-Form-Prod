@@ -279,19 +279,19 @@ var States = {
     Khartoum: "Khartoum",
   },
   CAN: {
-    Alberta: "CA-AB",
-    "British Columbia": "CA-BC",
-    Manitoba: "CA-MB",
-    "Nouveau-Brunswick": "CA-NB",
-    "Newfoundland and Labrador": "CA-NL",
-    "Northwest Territories": "CA-NT",
-    "Nova Scotia": "CA-NS",
-    Nunavut: "CA-NU",
-    Ontario: "CA-ON",
-    "Prince Edward Island": "CA-PE",
-    Quebec: "CA-QC",
-    Saskatchewan: "CA-SK",
-    "Yukon Territory": "CA-YT",
+    Alberta: "AB",
+    "British Columbia": "BC",
+    Manitoba: "MB",
+    "Nouveau-Brunswick": "NB",
+    "Newfoundland and Labrador": "NL",
+    "Northwest Territories": "NT",
+    "Nova Scotia": "NS",
+    Nunavut: "NU",
+    Ontario: "ON",
+    "Prince Edward Island": "PE",
+    Quebec: "QC",
+    Saskatchewan: "SK",
+    "Yukon Territory": "YT",
   },
   USA: {
     Alabama: "AL",
@@ -377,8 +377,8 @@ var original_zf_MandArray = [
 // the ones the Zoho form accepts, so countries are NOT loaded from an API.
 //
 // States:
-//   - USA & Canada: the static `States` list above (same values Zoho has
-//     always received, e.g. "TX", "CA-ON"). No API call.
+//   - USA & Canada: the static `States` list above (2-letter
+//     codes, e.g. "TX"; Canada without the "CA-" prefix, e.g. "ON"). No API call.
 //   - Other countries: loaded from the CountriesNow API (free, no API key,
 //     https://countriesnow.space) and sent as the state name. Zoho's Region
 //     field is free text, so any name is accepted. If the API is down, the
